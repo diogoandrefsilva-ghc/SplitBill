@@ -6513,10 +6513,27 @@ function tenhoGameboxDisponivel(ev) {
     return meus.some(m => gameboxDisponivelPessoa(ev, m));
 }
 
-// Os nomes com box livre neste jogo — a contagem que o cartão dos Próximos
-// Jogos mostra e que a folha resume.
+/* A QUEM foi dada a box (`ev.gameboxPara`, {"Dono": "Quem a recebeu"},
+   migração db/gamebox-para.sql): quem a disponibilizou diz depois para quem
+   foi — um amigo ou outra pessoa qualquer, um nome escrito à mão. Só conta
+   enquanto a box estiver disponível (gameboxDisponivelPessoa): a que tenha
+   ficado de antes de a pessoa passar a ir ao jogo não diz nada. Dada, a box
+   deixa de ser LIVRE — é isso que o grupo quer saber quando anda à procura. */
+function gameboxDadaA(ev, nome) {
+    if (!GAMEBOX_PARA_COL || !gameboxDisponivelPessoa(ev, nome)) return '';
+    const p = ((ev && ev.gameboxPara) || {})[nome];
+    return (typeof p === 'string' && p.trim()) ? p.trim() : '';
+}
+// A quem dei EU a box ('' = ainda está livre, ou não a disponibilizei).
+function minhaGameboxPara(ev) {
+    for (const m of meusAmigos()) { const p = gameboxDadaA(ev, m); if (p) return p; }
+    return '';
+}
+
+// Os nomes com box LIVRE neste jogo (disponível e ainda não dada) — a
+// contagem que o cartão dos Próximos Jogos mostra e que a folha resume.
 function gameboxDisponiveis(ev) {
-    return Object.keys((ev && ev.gamebox) || {}).filter(n => gameboxDisponivelPessoa(ev, n));
+    return Object.keys((ev && ev.gamebox) || {}).filter(n => gameboxDisponivelPessoa(ev, n) && !gameboxDadaA(ev, n));
 }
 
 /* O carro: quem vai ao jogo diz se LEVA CARRO na saída de Alcochete
@@ -6839,6 +6856,14 @@ async function marcarPresencaJogo(id, vai) {
         meus.forEach(m => { delete g[m]; });
         ev.gamebox = g;
     }
+    // E a quem a tinha dado, pela mesma razão: sem box disponível não há box dada.
+    const antesPara = Object.assign({}, ev.gameboxPara || {});
+    const largaPara = vai && meus.some(m => Object.prototype.hasOwnProperty.call(antesPara, m));
+    if (largaPara) {
+        const p = Object.assign({}, antesPara);
+        meus.forEach(m => { delete p[m]; });
+        ev.gameboxPara = p;
+    }
     // O inverso para o carro: quem passa a NÃO ir ao jogo deixa de levar carro
     // para lá, e a saída deixa de o contar.
     const antesCarro = Object.assign({}, ev.levaCarro || {});
@@ -6862,7 +6887,8 @@ async function marcarPresencaJogo(id, vai) {
     if (podeEditarEvento(ev)) {
         // O carro só vai no PATCH quando mudou: escrever a coluna inteira sem
         // razão podia apagar o "levo carro" que outro acabou de gravar.
-        const apenas = ['jogo', 'gamebox'].concat(largaCarro ? ['levaCarro'] : [], largaBoleia ? ['boleia'] : []);
+        const apenas = ['jogo', 'gamebox'].concat(largaCarro ? ['levaCarro'] : [], largaBoleia ? ['boleia'] : [],
+                                                  largaPara ? ['gameboxPara'] : []);
         try { ok = (await sbGuardarEvento(ev, { apenas })) === 'ok'; } catch (e) { ok = false; }
     } else {
         ok = await sbMarcarPresencaJogo(ev.id, vai);
@@ -6870,6 +6896,7 @@ async function marcarPresencaJogo(id, vai) {
         // servidor só mexe na primeira — sem esta segunda chamada a box ficava
         // anunciada como livre para quem afinal vai ao jogo.
         if (ok && vai && tinhaBox && GAMEBOX_COL) await sbMarcarGamebox(ev.id, null);
+        if (ok && largaPara && GAMEBOX_PARA_COL) await sbMarcarGameboxPara(ev.id, null);
         // Idem para o carro de quem deixou de ir, e para o lugar no de outro.
         if (ok && largaCarro && LEVA_CARRO_COL) await sbMarcarCarro(ev.id, false);
         if (ok && largaBoleia && BOLEIA_COL) await sbMarcarBoleia(ev.id, null);
@@ -6877,6 +6904,7 @@ async function marcarPresencaJogo(id, vai) {
     if (!ok) {
         ev.jogo = antes;
         ev.gamebox = antesBox;
+        ev.gameboxPara = antesPara;
         ev.levaCarro = antesCarro;
         ev.boleia = antesBoleia;
         salvarHistoricoLocal();
@@ -6906,16 +6934,28 @@ async function marcarGamebox(id, disp) {
     const novo = Object.assign({}, antes);
     meus.forEach(m => { novo[m] = !!disp; });
     ev.gamebox = novo;
+    // Retirar a box leva com ela a quem tinha sido dada: voltar a pô-la
+    // disponível é uma box livre outra vez, não a mesma pessoa de antes.
+    const antesPara = Object.assign({}, ev.gameboxPara || {});
+    const largaPara = !disp && meus.some(m => Object.prototype.hasOwnProperty.call(antesPara, m));
+    if (largaPara) {
+        const p = Object.assign({}, antesPara);
+        meus.forEach(m => { delete p[m]; });
+        ev.gameboxPara = p;
+    }
     salvarHistoricoLocal();
 
     let ok;
     if (podeEditarEvento(ev)) {
-        try { ok = (await sbGuardarEvento(ev, { apenas: ['gamebox'] })) === 'ok'; } catch (e) { ok = false; }
+        try { ok = (await sbGuardarEvento(ev, { apenas: ['gamebox'].concat(largaPara ? ['gameboxPara'] : []) })) === 'ok'; } catch (e) { ok = false; }
     } else {
         ok = await sbMarcarGamebox(ev.id, !!disp);
+        // Colunas diferentes, duas chamadas — como a box de quem passa a ir ao jogo.
+        if (ok && largaPara && GAMEBOX_PARA_COL) await sbMarcarGameboxPara(ev.id, null);
     }
     if (!ok) {
         ev.gamebox = antes;
+        ev.gameboxPara = antesPara;
         salvarHistoricoLocal();
         return false;
     }
@@ -6924,6 +6964,60 @@ async function marcarGamebox(id, disp) {
     // box não é notícia para ninguém — quem a queria já foi falar com quem a
     // deu.
     if (disp && !antesDisp) sbNotificarGamebox(ev, meus[0] || '');
+    return true;
+}
+
+// O nome de quem recebeu a box, tal como se grava: sem espaços a mais nem
+// caracteres de controlo, até 40 caracteres (cortado por ponto de código,
+// como o _evEmojiLimpo — um slice partia um emoji ao meio). Se for o nome de
+// um amigo escrito com outras maiúsculas, fica o do amigo.
+const GAMEBOX_PARA_MAX = 40;
+function _gameboxParaLimpo(ev, s) {
+    // Sem \p{Cc} com a flag u: um Safari antigo rebenta ao LER o ficheiro.
+    const t = Array.from(String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim())
+        .slice(0, GAMEBOX_PARA_MAX).join('').trim();
+    if (!t) return '';
+    const amigo = _gameboxParaOpcoes(ev).find(a => a.toLowerCase() === t.toLowerCase());
+    return amigo || t;
+}
+// Os amigos que aparecem na lista "A quem a deste?": o grupo do costume e
+// quem respondeu a alguma pergunta deste jogo (o mesmo grupo dos avisos),
+// menos os nomes desta conta.
+function _gameboxParaOpcoes(ev) {
+    return _grupoParaAvisar(ev, meusAmigos()).sort((a, b) => a.localeCompare(b, 'pt'));
+}
+
+/* Dei a MINHA box a `para` ('' = ainda está livre). Só a quem a tem
+   disponível — confirma-se aqui e outra vez no servidor (db/gamebox-para.sql).
+   Não avisa ninguém: o grupo foi avisado da box livre, e deixar de a ver
+   livre na página é o que interessa a quem a procurava. */
+async function marcarGameboxPara(id, para) {
+    const ev = historico.find(e => String(e.id) === String(id));
+    if (!ev || ev.totalFatura) return false;
+    if (!GAMEBOX_PARA_COL) { mostrarMensagem('⚠️ Falta a coluna eventos.gamebox_para — corre db/gamebox-para.sql no Supabase', false); return false; }
+    const meus = meusAmigos();
+    if (!meus.length) { mostrarMensagem('⚠️ A tua conta ainda não está associada a nenhum nome — pede ao administrador', false); return false; }
+    const limpo = _gameboxParaLimpo(ev, para);
+    if (limpo && !tenhoGameboxDisponivel(ev)) { mostrarMensagem('⚠️ Diz primeiro que a box está disponível', false); return false; }
+    if (limpo && meus.includes(limpo)) { mostrarMensagem('⚠️ A box já é tua', false); return false; }
+
+    const antes = Object.assign({}, ev.gameboxPara || {});
+    const novo = Object.assign({}, antes);
+    meus.forEach(m => { if (limpo) novo[m] = limpo; else delete novo[m]; });
+    ev.gameboxPara = novo;
+    salvarHistoricoLocal();
+
+    let ok;
+    if (podeEditarEvento(ev)) {
+        try { ok = (await sbGuardarEvento(ev, { apenas: ['gameboxPara'] })) === 'ok'; } catch (e) { ok = false; }
+    } else {
+        ok = await sbMarcarGameboxPara(ev.id, limpo || null);
+    }
+    if (!ok) {
+        ev.gameboxPara = antes;
+        salvarHistoricoLocal();
+        return false;
+    }
     return true;
 }
 
@@ -7309,7 +7403,7 @@ function _quemVaiLinhas(ev) {
     const noSa = horasSaEvento(ev).map(l => ({
         nome: l.nome, hora: semSa ? '' : l.hora, sa: !semSa,
         jogo: vaiAoJogoPessoa(ev, l.nome), box: gameboxDisponivelPessoa(ev, l.nome),
-        carro: levaCarroPessoa(ev, l.nome)
+        para: gameboxDadaA(ev, l.nome), carro: levaCarroPessoa(ev, l.nome)
     }));
     const fora = new Set(Object.keys(ev.jogo || {}).concat(Object.keys(ev.gamebox || {})));
     const outros = Array.from(fora)
@@ -7318,7 +7412,7 @@ function _quemVaiLinhas(ev) {
         .map(nome => ({
             nome, hora: '', sa: false,
             jogo: vaiAoJogoPessoa(ev, nome), box: gameboxDisponivelPessoa(ev, nome),
-            carro: levaCarroPessoa(ev, nome)
+            para: gameboxDadaA(ev, nome), carro: levaCarroPessoa(ev, nome)
         }));
     return noSa.concat(outros);
 }
@@ -7337,13 +7431,19 @@ function _jfTabelaHTML(linhas, semSa) {
             // carro — essa está no plano, carro a carro.
             + (horas ? '<span>Pode</span>' : '') + '<span>Jogo</span>'
             + (GAMEBOX_COL ? '<span>Box</span>' : '') + '</div>'
-            + linhas.map(l => '<div class="jf-tr"><span class="jf-tn">' + _calEsc(l.nome) + '</span>'
+            + linhas.map(l => '<div class="jf-tr"><span class="jf-tn">' + _calEsc(l.nome)
+                // A box dada: a quem foi, ao lado do nome de quem a deu — a
+                // coluna da box só tem lugar para um símbolo, e o nome (que
+                // pode ser de alguém de fora do grupo) não aparecia em lado nenhum.
+                + (l.para ? ' <span class="jf-tpara">→ ' + _calEsc(l.para) + '</span>' : '') + '</span>'
                 + (semSa ? '' : _jfSN(l.sa))
                 + (horas ? '<span class="jf-tht' + (l.hora ? '' : ' vazia') + '">' + (l.hora ? _calEsc(l.hora) : '—') + '</span>' : '')
                 // Quem vai ao jogo e leva carro: 🚗 em vez do ✓, na mesma
                 // coluna — os condutores sem mais uma coluna na tabela.
                 + (l.carro ? '<span class="jf-sim jf-tcar" title="Leva carro">🚗</span>' : _jfSN(l.jogo))
-                + (GAMEBOX_COL ? _jfSN(l.box) : '') + '</div>').join('');
+                // Livre ✓; dada, a seta dourada (já não é lugar para ninguém).
+                + (GAMEBOX_COL ? (l.para ? '<span class="jf-tdada" title="Dada a ' + _calEsc(l.para) + '">→</span>' : _jfSN(l.box)) : '')
+                + '</div>').join('');
     return '<div class="jf-tab' + (horas ? '' : ' sem-horas') + (semSa ? ' sem-sa' : '') + (GAMEBOX_COL ? ' com-box' : '') + '">' + h + '</div>';
 }
 
@@ -7351,7 +7451,8 @@ function _quemVaiHTML(ev) {
     const linhas = _quemVaiLinhas(ev);
     const nSa = linhas.filter(l => l.sa).length;
     const nJogo = linhas.filter(l => l.jogo).length;
-    const nBox = linhas.filter(l => l.box).length;
+    // Só as LIVRES: uma box já dada não é lugar para quem anda à procura.
+    const nBox = linhas.filter(l => l.box && !l.para).length;
     // A linha fechada leva as contagens: é o que antes obrigava a duas listas
     // separadas só para as ler. As boxes só aparecem quando há alguma — é a
     // única das três que é notícia, e um "0 box" a cada jogo era ruído.
@@ -7405,6 +7506,22 @@ function _jfCarroSelectHTML(ev) {
     }
     return '<select class="jf-sel' + (atual ? ' on' : '') + '" aria-label="Em que carro vais?"'
          + ' onchange="jogoSheetCarroEscolha(' + ev.id + ', this.value)">' + o + '</select>';
+}
+
+// "A quem a deste?": um seletor como o do carro — "Ainda a ninguém" (a box
+// continua livre), os amigos e "Outra pessoa…", que pede o nome
+// (jogoSheetBoxParaOutra). Um nome de fora do grupo já escolhido entra na
+// lista, para aparecer selecionado.
+function _jfBoxParaSelectHTML(ev) {
+    const atual = minhaGameboxPara(ev);
+    const amigosL = _gameboxParaOpcoes(ev);
+    const opt = (v, t, sel) => '<option value="' + _calEsc(v) + '"' + (sel ? ' selected' : '') + '>' + _calEsc(t) + '</option>';
+    let o = opt('', 'Ainda a ninguém', !atual);
+    if (atual && !amigosL.includes(atual)) o += opt(atual, atual, true);
+    amigosL.forEach(a => { o += opt(a, a, a === atual); });
+    o += opt('__outra__', '✎ Outra pessoa…', false);
+    return '<select class="jf-sel' + (atual ? ' on' : '') + '" aria-label="A quem deste a gamebox?"'
+         + ' onchange="jogoSheetBoxPara(' + ev.id + ', this.value)">' + o + '</select>';
 }
 
 function _jogoSheetHTML(ev) {
@@ -7477,6 +7594,11 @@ function _jogoSheetHTML(ev) {
         // Depois do dia (ou com o jogo aberto) já não há box a dar.
         if (vouJogo === false && GAMEBOX_COL && !aberto && !passou) {
             h += _jfLinha('Gamebox disponível?', _jfSeg(ev.id, 'jogoSheetGamebox', tenhoGameboxDisponivel(ev), '✓ Sim', '✕ Não'));
+            // Disponível, pergunta-se depois a quem foi: dada, deixa de contar
+            // como livre para quem anda à procura.
+            if (GAMEBOX_PARA_COL && tenhoGameboxDisponivel(ev)) {
+                h += _jfLinha('A quem a deste?', _jfBoxParaSelectHTML(ev));
+            }
         }
         h += '</div>';
     }
@@ -7565,6 +7687,45 @@ async function jogoSheetGamebox(id, disp) {
     if (!ok) return;
     _jpRedesenhar(id);
     try { if (typeof renderInicio === 'function') renderInicio(); } catch (e) {}
+}
+
+// "A quem a deste?" — grava ao escolher, como o carro. "Outra pessoa…" pede o
+// nome num diálogo; cancelar deixa a resposta que estava.
+async function jogoSheetBoxPara(id, valor) {
+    const ev = historico.find(e => String(e.id) === String(id));
+    if (!ev) return;
+    const atual = minhaGameboxPara(ev);
+    let para = valor;
+    if (valor === '__outra__') {
+        para = await jogoSheetBoxParaOutra(ev, atual);
+        if (para === null) { _jpRedesenhar(id); return; }
+    }
+    para = _gameboxParaLimpo(ev, para);
+    if (para === atual) { _jpRedesenhar(id); return; }
+    const ok = await marcarGameboxPara(id, para);
+    _jpRedesenhar(id);
+    try { if (typeof renderInicio === 'function') renderInicio(); } catch (e) {}
+    if (ok) mostrarMensagem(para ? '✓ Box dada a ' + para : '✓ A box volta a estar livre', true);
+}
+// O diálogo do nome: devolve o nome escrito, ou null se se cancelou.
+async function jogoSheetBoxParaOutra(ev, atual) {
+    const doGrupo = _gameboxParaOpcoes(ev).includes(atual);
+    const p = mostrarModal({
+        icon: '🎟️',
+        title: 'A quem deste a box?',
+        msg: '<div class="jf-dlg-hint">Alguém de fora do grupo — escreve o nome.</div>'
+           + '<input type="text" id="jf-boxpara-input" class="jf-boxpara-input" maxlength="' + GAMEBOX_PARA_MAX + '"'
+           + ' autocomplete="off" placeholder="Nome" value="' + (doGrupo ? '' : _calEsc(atual)) + '"'
+           + ' onkeydown="if(event.key===\'Enter\'){event.preventDefault();fecharModalComResultado(true);}">',
+        confirmText: 'Guardar'
+    });
+    setTimeout(() => { const i = document.getElementById('jf-boxpara-input'); if (i) i.focus(); }, 60);
+    const r = await p;
+    if (r !== true) return null;
+    const i = document.getElementById('jf-boxpara-input');
+    const nome = _gameboxParaLimpo(ev, i ? i.value : '');
+    if (!nome) { mostrarMensagem('⚠️ Escreve o nome de quem ficou com a box', false); return null; }
+    return nome;
 }
 
 // A grelha dos quartos de hora — a mesma na resposta de cada um e no "Marcar
@@ -8939,6 +9100,13 @@ let PRESENCA_JOGO_RPC = true;
 let GAMEBOX_COL = true;
 let GAMEBOX_RPC = true;
 
+/* A quem foi dada a box (`eventos.gamebox_para`, {"Dono": "Quem a recebeu"},
+   migração db/gamebox-para.sql). Sem a coluna, GAMEBOX_PARA_COL fica false: a
+   pergunta "A quem a deste?" não aparece e a box disponível conta como livre,
+   como sempre contou. `GAMEBOX_PARA_RPC` é a irmã para `marcar_gamebox_para`. */
+let GAMEBOX_PARA_COL = true;
+let GAMEBOX_PARA_RPC = true;
+
 /* Hora a partir da qual cada um pode estar no Sá (`eventos.sa_hora`, migração
    db/sa-hora.sql) — é o que o Barrona precisa para marcar a mesa, e a que
    interessa é a do último a chegar. Mesmo padrão de degradação: sem a coluna,
@@ -9064,6 +9232,7 @@ function eventoDaBD(ev, ordensDoEv, ofertasDoEv, loc) {
         menu: (MENU_COL && ev.menu && typeof ev.menu === 'object') ? ev.menu : (_temObj(_loc.menu) || {}),
         jogo: (VAI_JOGO_COL && ev.vai_jogo && typeof ev.vai_jogo === 'object') ? ev.vai_jogo : (_temObj(_loc.jogo) || {}),
         gamebox: (GAMEBOX_COL && ev.gamebox && typeof ev.gamebox === 'object') ? ev.gamebox : (_temObj(_loc.gamebox) || {}),
+        gameboxPara: (GAMEBOX_PARA_COL && ev.gamebox_para && typeof ev.gamebox_para === 'object') ? ev.gamebox_para : (_temObj(_loc.gameboxPara) || {}),
         saHora: (SA_HORA_COL && ev.sa_hora && typeof ev.sa_hora === 'object') ? ev.sa_hora : (_temObj(_loc.saHora) || {}),
         mesaHora: MESA_HORA_COL ? (ev.mesa_hora || '') : (_loc.mesaHora || ''),
         mesaPessoas: MESA_PESSOAS_COL ? (ev.mesa_pessoas || null) : (_loc.mesaPessoas || null),
@@ -9103,6 +9272,7 @@ async function sbCarregarDados() {
             ABERTO_COL = tem('aberto');
             VAI_JOGO_COL = tem('vai_jogo');
             GAMEBOX_COL = tem('gamebox');
+            GAMEBOX_PARA_COL = tem('gamebox_para');
             SA_HORA_COL = tem('sa_hora');
             MESA_HORA_COL = tem('mesa_hora');
             MESA_PESSOAS_COL = tem('mesa_pessoas');
@@ -9116,6 +9286,7 @@ async function sbCarregarDados() {
         if (!ABERTO_COL) console.warn('[SplitBill] coluna eventos.aberto ausente — corre db/jogo-aberto.sql para o jogo só abrir quando alguém o abrir');
         if (!VAI_JOGO_COL) console.warn('[SplitBill] coluna eventos.vai_jogo ausente — corre db/vai-jogo.sql para separar "vais ao jogo?" do Sá');
         if (!GAMEBOX_COL) console.warn('[SplitBill] coluna eventos.gamebox ausente — corre db/gamebox.sql para quem não vai ao jogo poder disponibilizar a box');
+        if (!GAMEBOX_PARA_COL) console.warn('[SplitBill] coluna eventos.gamebox_para ausente — corre db/gamebox-para.sql para quem deu a box dizer a quem');
         if (!SA_HORA_COL) console.warn('[SplitBill] coluna eventos.sa_hora ausente — corre db/sa-hora.sql para recolher a que horas cada um pode estar no Sá');
         if (!MESA_HORA_COL) console.warn('[SplitBill] coluna eventos.mesa_hora ausente — corre db/mesa-hora.sql para o gestor da mesa poder pôr a hora a que a marcou');
         if (!MESA_PESSOAS_COL) console.warn('[SplitBill] coluna eventos.mesa_pessoas ausente — corre db/mesa-pessoas.sql para guardar quantas pessoas ficam na mesa');
@@ -9334,7 +9505,7 @@ function _refrescoPodeCorrer() {
 function _evAssinatura(ev) {
     if (!ev) return '';
     return JSON.stringify([ev.ordens, ev.ofertas, ev.totalFatura, ev.pagador, ev.amigos,
-        ev.menu, ev.fatura, ev.aberto, ev.jogo, ev.gamebox, ev.saHora, ev.mesaHora,
+        ev.menu, ev.fatura, ev.aberto, ev.jogo, ev.gamebox, ev.gameboxPara, ev.saHora, ev.mesaHora,
         ev.mesaPessoas, ev.saidaHora, ev.levaCarro, ev.boleia, ev.carroHora, ev.substituto, ev.descricao, ev.data]);
 }
 
@@ -9541,6 +9712,33 @@ async function sbMarcarGamebox(eventoId, disp) {
         return true;
     } catch (e) {
         console.error('Erro ao marcar a gamebox:', e);
+        mostrarMensagem('⚠️ Não gravado [' + (e.ctx || 'rede') + ']: ' + sbErroLegivel(e), false);
+        return false;
+    }
+}
+
+/* Irmã da anterior para A QUEM foi dada a box (db/gamebox-para.sql). `para`
+   a null apaga a resposta (a box volta a estar livre, ou deixou de estar
+   disponível). É lá que se volta a confirmar que só se dá a box que se
+   disponibilizou. */
+async function sbMarcarGameboxPara(eventoId, para) {
+    if (!_sbSession) return false;
+    if (!GAMEBOX_PARA_RPC) { mostrarMensagem('⚠️ Falta a função marcar_gamebox_para — corre db/gamebox-para.sql no Supabase', false); return false; }
+    try {
+        const r = await sbFetch(`${SB_URL}/rest/v1/rpc/marcar_gamebox_para`, {
+            method: 'POST',
+            headers: sbHeaders({ 'Accept': 'application/json' }),
+            body: JSON.stringify({ p_evento_id: eventoId, p_para: para || null })
+        });
+        if (r.status === 404) {
+            GAMEBOX_PARA_RPC = false;
+            mostrarMensagem('⚠️ Falta a função marcar_gamebox_para — corre db/gamebox-para.sql no Supabase', false);
+            return false;
+        }
+        await sbOk(r, 'dizer a quem foi a gamebox');
+        return true;
+    } catch (e) {
+        console.error('Erro ao dizer a quem foi a gamebox:', e);
         mostrarMensagem('⚠️ Não gravado [' + (e.ctx || 'rede') + ']: ' + sbErroLegivel(e), false);
         return false;
     }
@@ -9817,6 +10015,7 @@ function _sbCamposEvento(ev) {
     if (MENU_COL) campos.menu = ev.menu || {};
     if (VAI_JOGO_COL) campos.vai_jogo = ev.jogo || {};
     if (GAMEBOX_COL) campos.gamebox = ev.gamebox || {};
+    if (GAMEBOX_PARA_COL) campos.gamebox_para = ev.gameboxPara || {};
     if (SA_HORA_COL) campos.sa_hora = ev.saHora || {};
     // As horas aceitam NULL (por marcar) mas não '': o CHECK do formato recusava.
     if (MESA_HORA_COL) campos.mesa_hora = mesaHoraEvento(ev) || null;
@@ -9954,7 +10153,7 @@ async function sbGuardarEvento(ev, opts) {
 async function _sbGravarApenas(ev, apenas) {
     const campos = {};
     const todos = _sbCamposEvento(ev);
-    const coluna = { amigos: 'amigos', menu: 'menu', jogo: 'vai_jogo', gamebox: 'gamebox', saHora: 'sa_hora',
+    const coluna = { amigos: 'amigos', menu: 'menu', jogo: 'vai_jogo', gamebox: 'gamebox', gameboxPara: 'gamebox_para', saHora: 'sa_hora',
         mesaHora: 'mesa_hora', mesaPessoas: 'mesa_pessoas', saidaHora: 'saida_hora', levaCarro: 'leva_carro',
         boleia: 'boleia', carroHora: 'carro_hora' };
     apenas.forEach(campo => { const k = coluna[campo]; if (k && k in todos) campos[k] = todos[k]; });

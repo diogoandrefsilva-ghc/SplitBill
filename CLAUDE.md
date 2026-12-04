@@ -268,6 +268,22 @@ passa a aberto quando **o admin (ou o substituto do evento)** o abre.
   `GAMEBOX_COL=false`, a pergunta some-se e a tabela perde a coluna da box.
   As boxes livres contam-se na linha dobrada da folha e numa **pílula própria**
   no cartão dos Próximos Jogos (`.sbi-box`), que só aparece quando há alguma.
+  **A quem foi dada** (`db/gamebox-para.sql`, coluna `eventos.gamebox_para`,
+  jsonb `{"Dono": "Quem a recebeu"}`): com a box disponível, a folha pergunta
+  **"A quem a deste?"** (`_jfBoxParaSelectHTML`) — "Ainda a ninguém" · os
+  amigos (`_gameboxParaOpcoes`, o mesmo grupo dos avisos) · "✎ Outra pessoa…",
+  que pede o nome num diálogo (`jogoSheetBoxParaOutra`). O nome é **texto
+  livre** (até 40, limpo em `_gameboxParaLimpo` e outra vez no servidor) e
+  escapa-se sempre ao desenhar; **não vai para notificação nenhuma**, e dar a
+  box não avisa ninguém. Dada, a box **deixa de contar como livre**
+  (`gameboxDisponiveis` só conta as não dadas — resumo e pílula) e na tabela
+  leva "Diogo → Rui" e uma seta dourada na coluna da box. Só conta enquanto a
+  box estiver disponível (`gameboxDadaA`); retirar a box ou passar a ir ao
+  jogo apaga-a (`marcarGamebox`, `marcarPresencaJogo`) — voltar a dar a box é
+  uma box livre outra vez. Mesmo padrão de permissões: PATCH para quem edita o
+  evento, `marcar_gamebox_para` (`sbMarcarGameboxPara`) SECURITY DEFINER para
+  os outros. Sem a migração, `GAMEBOX_PARA_COL=false`: a pergunta some-se e a
+  box disponível conta como livre, como antes.
 - **O plano do dia** (`_jfPlanoHTML`, no topo da página): uma agenda — a hora
   à esquerda, o símbolo, o nome — pela ordem do dia: **🚗 Saída de Alcochete ·
   🍽️ Mesa no Sá · ⚽ Jogo** (`_jfParagem`; a do jogo vem do calendário do
