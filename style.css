@@ -869,6 +869,14 @@ html,body{touch-action:pan-x pan-y}
         .jf-tht { font-family: var(--mono, monospace); font-size: 11.5px; font-weight: 700; color: #0E5C3F; }
         .jf-tht.vazia { color: #C9D2CB; font-weight: 400; }
         .jf-tcar { font-size: 12px; line-height: 1; }
+        /* A box DADA: a quem foi, ao lado do nome de quem a deu (encolhe com
+           ele, nas mesmas reticências), e a seta dourada na coluna da box em
+           vez do ✓ — dada já não é lugar livre para ninguém. */
+        .jf-tpara { color: #8A6D12; font-size: 11.5px; font-weight: 600; }
+        .jf-tdada { color: #C9A227; font-weight: 700; }
+        /* O nome escrito à mão em "Outra pessoa…". 16px para o iPhone não
+           fazer zoom ao focar o campo. */
+        .jf-boxpara-input { display: block; width: 100%; font-size: 16px; font-family: inherit; }
         .jf-nomes {
             border: 1px solid #E6EAE4; border-top: none; border-radius: 0 0 10px 10px;
             padding: 9px 11px; font-size: 12px; color: #5B6661; line-height: 1.45; text-align: left;
