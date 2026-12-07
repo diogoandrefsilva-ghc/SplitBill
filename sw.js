@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v146';
+const CACHE_VERSION = 'v147';
 const CACHE_NAME = `splitbill-${CACHE_VERSION}`;
 
 // Assets to cache on install
@@ -7,6 +7,7 @@ const ASSETS = [
   '/index.html',
   '/style.css',
   '/app.js',
+  '/teclado.js',
   '/apple-touch-icon.png',
   '/leao.png'
 ];
@@ -55,7 +56,7 @@ self.addEventListener('fetch', (e) => {
   // Network-first for index.html (check for updates)
   // Nota: em GitHub Pages (project page) o caminho é /SplitBill/…,
   // por isso comparamos por sufixo e por modo de navegação.
-  if (e.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/style.css') || url.pathname.endsWith('/app.js')) {
+  if (e.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/style.css') || url.pathname.endsWith('/app.js') || url.pathname.endsWith('/teclado.js')) {
     e.respondWith(
       fetch(e.request.url, { cache: 'no-store' }) // no-store: nao reusa HTML stale do CDN/browser
         .then((response) => {

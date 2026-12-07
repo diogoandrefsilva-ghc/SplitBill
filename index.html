@@ -85,7 +85,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL ADMIN (NOTIFICAÇÕES) ═══ -->
-<div id="page-admin" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharAdmin()">
+<div id="page-admin" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharAdmin()">
     <div style="background:#EFF1EC;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -124,7 +124,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL EQUIVALÊNCIAS (amigo ↔ conta) — só admin ═══ -->
-<div id="page-equivalencias" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharEquivalencias()">
+<div id="page-equivalencias" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharEquivalencias()">
     <div style="background:#EFF1EC;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -139,7 +139,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL CONVOCADOS POR DEFEITO — só admin ═══ -->
-<div id="page-convocados" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharConvocados()">
+<div id="page-convocados" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharConvocados()">
     <div style="background:#EFF1EC;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -161,7 +161,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL MENU (catálogo de artigos) — só admin ═══ -->
-<div id="page-menu-artigos" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharMenuArtigos()">
+<div id="page-menu-artigos" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharMenuArtigos()">
     <div class="mcat-sheet">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -177,7 +177,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL RODADAS OFERECIDAS (consulta, todos) — ver RODADAS OFERECIDAS no app.js ═══ -->
-<div id="page-rodadas" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharRodadas()">
+<div id="page-rodadas" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharRodadas()">
     <div style="background:#EFF1EC;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -191,7 +191,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL HISTÓRICO DE JOGOS (atalho do ecrã inicial) — fichas dos jogos que já passaram; tocar num abre o evento. Ver HISTÓRICO DE JOGOS no app.js e sbiRenderHistorico mais abaixo ═══ -->
-<div id="page-histjogos" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)sbiFecharHistorico()">
+<div id="page-histjogos" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)sbiFecharHistorico()">
     <div style="background:#EFF1EC;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -214,7 +214,7 @@ window.sbEsconderSplash = function(){
 </div>
 
 <!-- ═══ PAINEL DEFINIÇÕES (utilizador normal) ═══ -->
-<div id="page-definicoes" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharDefinicoes()">
+<div id="page-definicoes" class="pg-folha" style="display:none;position:fixed;inset:0;background:rgba(11,59,43,0.45);z-index:9997;align-items:flex-end;justify-content:center;" onclick="if(event.target===this)fecharDefinicoes()">
     <div style="background:#EFF1EC;width:100%;max-width:520px;max-height:85vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden;">
         <div style="background:#0B3B2B;color:#fff;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
             <div style="display:flex;align-items:center;gap:10px;">
@@ -737,6 +737,7 @@ window.sbEsconderSplash = function(){
 
 
 
+<script src="teclado.js"></script>
 <script src="app.js"></script>
 
 <script>

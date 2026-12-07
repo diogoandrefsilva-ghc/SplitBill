@@ -8,6 +8,7 @@ App pessoal de divisão de contas ("dia de jogo").
 - `app.js` — **toda a lógica** (~3700 linhas). É aqui que está quase tudo.
 - `style.css` — **todo o CSS** (~1400 linhas). Cores, tamanhos, espaçamento, layout.
 - `sw.js` — service worker (cache offline).
+- `teclado.js` — põe o que é fixo onde se vê no iPhone: as folhas por cima do teclado e tudo no sítio quando o iOS 26 deixa o ecrã desviado. Não depende da app (é o mesmo ficheiro que se leva para as outras); as regras que o usam estão no fim do `style.css` (secção "O ecrã que se vê"). Ver a secção com o mesmo nome aqui em baixo.
 - `db/` — migrações SQL para correr à mão no SQL Editor do Supabase. São idempotentes e a app é tolerante à falta delas (degrada, não rebenta). A do calendário (`jogo-id.sql`) tem uma irmã no outro repo: `Goals/db/jogos-leitura-partilhada.sql`.
 - `logos-competicoes/` — os 5 PNG dos símbolos das competições, cópia dos do
   Goals. Estão cá (e não a apontar para o outro site) para o cartão dos
@@ -976,6 +977,25 @@ preciso saber para não partir nada:
 - **Não há migração a correr deste lado** e nada aqui depende disto: se o
   schema `ia_uso` não existir, estas funções comportam-se exatamente como
   antes.
+
+## O ecrã que se vê: o teclado e o iOS 26 (`teclado.js`)
+No iPhone (Safari, Chrome ou a app instalada — todos usam o WebKit) o teclado
+fica por cima da página em vez de a encolher, e o que é `position:fixed`
+arruma-se pelo ecrã inteiro: uma folha colada ao fundo ficava por trás do
+teclado, com o campo onde se escreve. Depois de o teclado fechar, o iOS 26
+às vezes deixa ainda o ecrã desviado (`visualViewport.offsetTop` não volta a 0).
+O `teclado.js` segue a parte visível e liga no `<html>` as classes `vv-segue`
+(as duas discordam), `teclado-aberto` e `ecra-desviado` (sem teclado, há mais
+de 300 ms), com `--vv-top`, `--vv-h` e `--vv-bottom` (a altura do teclado). O
+fim do `style.css` usa-as para cada superfície fixa.
+- **Folha nova que sobe de baixo** (um `<div id="page-…" style="position:fixed;inset:0;…">`
+  com o painel lá dentro) → leva `class="pg-folha"`, como as outras sete; o
+  painel é o primeiro `div` lá dentro. Sem isso fica atrás do teclado.
+- **Outra coisa fixa nova** (janela, barra, botão a boiar) → uma linha na secção
+  "O ecrã que se vê" do `style.css`: as janelas em `html.vv-segue`, as barras e
+  botões só em `html.ecra-desviado`.
+- Testado no Chromium com o `visualViewport` a fingir o teclado e o desvio; num
+  iPhone a sério, ainda não. A Garrafeira tem a mesma correção, escrita à parte.
 
 ## Regras técnicas (não partir a app)
 - `app.js` carrega como `<script src>` **normal, NÃO module** — há `onclick="…"` no HTML, logo as funções têm de ser **globais**. Não converter para módulo.
