@@ -2885,3 +2885,56 @@ html.jp-aberta, html.jp-aberta body { overflow: hidden; overscroll-behavior: non
     letter-spacing: normal; text-transform: none; opacity: .8;
 }
 .jp-btn:active { transform: scale(.98); }
+
+/* ── O ecrã que se vê: o teclado e o iOS 26 (ver teclado.js) ──
+   No iPhone o teclado fica por cima da página em vez de a encolher, e o
+   que é fixo arruma-se pelo ecrã inteiro: uma folha colada ao fundo ficava
+   por trás do teclado, com o campo onde se escreve. E depois de o teclado
+   fechar, o iOS 26 às vezes deixa o ecrã desviado. O teclado.js liga no
+   <html> as classes e diz onde está a parte visível (--vv-top, --vv-h, e
+   --vv-bottom = quanto do fundo fica escondido, a altura do teclado):
+   - .vv-segue: as folhas, as janelas, a página do jogo, o login, o PDF e o
+     aviso flutuante ocupam só o que se vê, por cima do teclado;
+   - .teclado-aberto: a folha não passa da altura que sobra por cima dele;
+   - .ecra-desviado (sem teclado): a barra do evento, os botões redondos e
+     as faixas de cima também acertam. Com o teclado aberto ficam onde
+     estão — um botão a boiar por cima do teclado só tapava o que se escreve.
+   Sem as classes fica tudo como sempre. Os !important vencem os `inset:0`
+   escritos no style="" dos painéis e da página de login. */
+html.vv-segue .pg-folha,
+html.vv-segue #page-login,
+html.vv-segue #pdfOverlay,
+html.vv-segue .modal-overlay,
+html.vv-segue .ev-scrim,
+html.vv-segue .fab-backdrop,
+html.vv-segue .jp {
+    top: var(--vv-top, 0px) !important; bottom: auto !important; height: var(--vv-h, 100%) !important;
+}
+/* As folhas que sobem de baixo (Definições, Convocados, Menu, Rodadas…). */
+html.vv-segue .pg-folha > div { max-height: calc(var(--vv-h, 100vh) * .85) !important; }
+html.vv-segue .pg-folha > .mcat-sheet { height: calc(var(--vv-h, 100vh) * .88); }
+html.teclado-aberto .pg-folha > div { max-height: calc(var(--vv-h, 100vh) - 10px) !important; }
+html.teclado-aberto .pg-folha > .mcat-sheet { height: calc(var(--vv-h, 100vh) - 10px); }
+/* As janelas (confirmar, Novo evento…). */
+html.vv-segue .modal-box { max-height: calc(var(--vv-h, 100dvh) - 30px); }
+html.teclado-aberto .modal-overlay { padding-bottom: 10px; }
+html.teclado-aberto .modal-box { max-height: calc(var(--vv-h, 100dvh) - 20px); }
+/* As folhas do evento: de cima a baixo do que se vê, com a mesma folga. */
+html.vv-segue .ev-sheet { top: calc(var(--vv-top, 0px) + 10px); bottom: calc(var(--vv-bottom, 0px) + 10px); }
+html.vv-segue .ev-sheet.ev-sheet-mini {
+    top: auto; bottom: calc(var(--vv-bottom, 0px) + 8px);
+    max-height: calc(var(--vv-h, 100vh) * .66);
+}
+/* O painel de registar um pagamento (sobe do +). */
+html.vv-segue .fab-panel { bottom: calc(90px + var(--vv-bottom, 0px)); }
+html.teclado-aberto .fab-panel {
+    bottom: calc(10px + var(--vv-bottom, 0px));
+    max-height: calc(var(--vv-h, 100vh) - 20px); overflow-y: auto;
+}
+html.vv-segue .ev-toast { bottom: calc(92px + var(--vv-bottom, 0px)); }
+/* Sem teclado, com o ecrã desviado: o resto do que é fixo. */
+html.ecra-desviado .ev-bar { bottom: var(--vv-bottom, 0px); }
+html.ecra-desviado .fab { bottom: calc(24px + var(--vv-bottom, 0px)); }
+html.ecra-desviado .fab-novo { bottom: calc(22px + var(--vv-bottom, 0px)); }
+html.ecra-desviado #vercomo-bar { top: var(--vv-top, 0px); }
+html.ecra-desviado #sb-copia { top: calc(env(safe-area-inset-top, 0px) + 6px + var(--vv-top, 0px)); }
