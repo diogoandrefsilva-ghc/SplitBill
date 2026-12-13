@@ -7641,11 +7641,24 @@ async function jogoSheetPresenca(id, vai) {
     try { renderHistoricoDropdown(); } catch (e) {}
 }
 
-// Irmã da anterior para a pergunta do jogo — não mexe nos convocados do Sá,
-// por isso não precisa de redesenhar a grelha de amigos nem o histórico.
+// Irmã da anterior para a pergunta do jogo. Só mexe nos convocados do Sá num
+// caso: quem diz que NÃO vai ao jogo passa, por defeito, a "não vou ao Sá".
 async function jogoSheetPresencaJogo(id, vai) {
+    const ev = historico.find(e => String(e.id) === String(id));
+    // Só na MUDANÇA para "não vou ao jogo", e só enquanto o Sá ainda se
+    // pergunta: re-carregar em "Não" não pode desfazer um "vou ao Sá" que a
+    // pessoa tenha posto depois à mão (ir ao Sá sem ir ao jogo acontece), e com
+    // o jogo aberto ou passado a lista é a de quem consome — não se toca.
+    const largaSa = !!ev && vai === false && vouAoJogoReal(ev) !== false && vouAoSa(ev) === true
+        && !ev.totalFatura && !eventoSemSa(ev) && !jogoAberto(ev) && !jogoJaPassou(ev);
     const ok = await marcarPresencaJogo(id, vai);
     if (!ok) return;
+    // Depois do jogo, não antes: sem a entrada explícita em ev.jogo, tirar o
+    // nome do Sá arrastava a resposta ao jogo (que segue o Sá por defeito).
+    if (largaSa && await marcarPresenca(id, false)) {
+        mostrarMensagem('✓ Também marcado: não vais ao Sá', true);
+        try { renderHistoricoDropdown(); } catch (e) {}
+    }
     _jpRedesenhar(id);
     try { if (typeof renderInicio === 'function') renderInicio(); } catch (e) {}
 }
